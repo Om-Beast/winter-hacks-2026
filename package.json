@@ -1,0 +1,42 @@
+{
+  "name": "blanketrun",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Winter relief coordination on AWS: atomic pickup claims, live shelter needs, honest stock.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "dev": "tsx backend/local/dev.ts",
+    "seed": "tsx backend/local/seed.ts",
+    "build": "npm run typecheck && npm run build:web && npm run build:lambda",
+    "build:web": "vite build web",
+    "build:lambda": "node scripts/build-lambda.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsx --test --test-concurrency=1 backend/test/validation.test.ts backend/test/claim-race.test.ts backend/test/workflow.test.ts",
+    "test:race": "tsx scripts/race.ts",
+    "deploy": "node scripts/deploy.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1194.0",
+    "@aws-sdk/lib-dynamodb": "^3.1194.0",
+    "@aws-sdk/util-dynamodb": "^3.996.11",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@fontsource-variable/anek-latin": "^5.3.1",
+    "@types/aws-lambda": "^8.10.166",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "dynamo-db-local": "^11.2.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
+  }
+}

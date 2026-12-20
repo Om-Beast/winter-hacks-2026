@@ -1,0 +1,68 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: BlanketRun - winter relief coordination with atomic pickup claims
+
+Resources:
+  Table:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      SSESpecification: { SSEEnabled: false } # AWS-owned key: encrypted at rest at no charge
+
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 25
+
+  Function:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: dist/lambda/
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      MemorySize: 512
+      Timeout: 10
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref Table
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            # Only what the code calls, on this table only. Transactions are authorised through UpdateItem.
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:PutItem, dynamodb:UpdateItem]
+              Resource: !GetAtt Table.Arn
+      Events:
+        Dashboard: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: /dashboard } }
+        ListPickups: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: /pickups } }
+        CreatePickup: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: /pickups } }
+        ClaimPickup: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: '/pickups/{id}/claim' } }
+        CompletePickup: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: '/pickups/{id}/complete' } }
+        ReleasePickup: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: '/pickups/{id}/release' } }
+        UpdateNeeds: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: PUT, Path: '/shelters/{id}/needs' } }
+        Website: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: '/{proxy+}' } }
+        Home: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: / } }
+
+  Logs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${Function}
+      RetentionInDays: 14
+
+Outputs:
+  Url: { Description: Website and API, Value: !GetAtt Api.ApiEndpoint }
+  TableName: { Description: DynamoDB table, Value: !Ref Table }
+  FunctionName: { Description: Lambda function, Value: !Ref Function }
